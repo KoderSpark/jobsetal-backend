@@ -205,6 +205,27 @@ const updateProfile = async (req, res) => {
 
       // Update profile information
       if (req.body.profile) {
+        let profileData = req.body.profile;
+        if (typeof profileData === 'string') {
+          try {
+            profileData = JSON.parse(profileData);
+          } catch (e) {
+            console.error('Failed to parse profile JSON string:', e);
+            profileData = {};
+          }
+        } else if (typeof profileData === 'object' && profileData !== null) {
+          // If multer parsed it as an object, but some nested fields (like arrays) are still strings
+          for (const key in profileData) {
+            if (typeof profileData[key] === 'string' && (profileData[key].startsWith('[') || profileData[key].startsWith('{'))) {
+              try {
+                profileData[key] = JSON.parse(profileData[key]);
+              } catch (e) {
+                console.error(`Failed to parse profile JSON for key ${key}:`, e);
+              }
+            }
+          }
+        }
+
         // Ensure profile object exists and is properly initialized
         if (!user.profile) {
           user.profile = {
@@ -226,9 +247,14 @@ const updateProfile = async (req, res) => {
           };
         }
         // Merge the new profile data with existing profile
+        // Use toObject() to convert Mongoose subdocument to a plain JS object first,
+        // so all existing fields (education, skills, etc.) are preserved on partial saves
+        const existingProfile = user.profile && typeof user.profile.toObject === 'function'
+          ? user.profile.toObject()
+          : (user.profile || {});
         user.profile = {
-          ...user.profile,
-          ...req.body.profile,
+          ...existingProfile,
+          ...profileData,
         };
         // Mark profile as modified for MongoDB
         user.markModified('profile');

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { body } = require('express-validator');
+const validate = require('../middlewares/validate');
 const {
   getJobs,
   getJob,
@@ -27,8 +28,8 @@ const jobValidation = [
 // Routes
 router.get('/', getJobs);
 router.get('/:id', getJob);
-router.post('/', auth, role('recruiter', 'admin'), jobValidation, createJob);
-router.put('/:id', auth, role('recruiter', 'admin'), jobValidation, updateJob);
+router.post('/', auth, role('recruiter', 'admin'), jobValidation, validate, createJob);
+router.put('/:id', auth, role('recruiter', 'admin'), jobValidation, validate, updateJob);
 router.delete('/:id', auth, role('recruiter', 'admin'), deleteJob);
 router.get('/my/jobs', auth, role('recruiter', 'admin'), getMyJobs);
 
