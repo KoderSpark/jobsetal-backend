@@ -121,19 +121,34 @@ const approveRecruiter = async (req, res) => {
 // @access  Private (Admin)
 const deleteUser = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id);
+    const { id } = req.params;
 
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
+    // Check Recruiter collection first
+    const recruiter = await Recruiter.findById(id);
+    if (recruiter) {
+      // Find all jobs posted by this recruiter to cascade-delete applications
+      const recruiterJobs = await Job.find({ postedBy: id }).select('_id');
+      const jobIds = recruiterJobs.map(j => j._id);
+      // Delete all applications that reference those jobs
+      if (jobIds.length > 0) {
+        await Application.deleteMany({ job: { $in: jobIds } });
+      }
+      // Delete all jobs posted by this recruiter
+      await Job.deleteMany({ postedBy: id });
+      await Recruiter.findByIdAndDelete(id);
+      return res.json({ message: 'Recruiter and related records removed' });
     }
 
-    // Prevent deleting admin
-    if (user.role === 'admin') {
-      return res.status(403).json({ message: 'Cannot delete admin user' });
+    // Check Candidate collection
+    const candidate = await Candidate.findById(id);
+    if (candidate) {
+      // Delete all applications submitted by this candidate
+      await Application.deleteMany({ candidate: id });
+      await Candidate.findByIdAndDelete(id);
+      return res.json({ message: 'Candidate and related records removed' });
     }
 
-    await User.findByIdAndDelete(req.params.id);
-    res.json({ message: 'User removed' });
+    return res.status(404).json({ message: 'User not found' });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
